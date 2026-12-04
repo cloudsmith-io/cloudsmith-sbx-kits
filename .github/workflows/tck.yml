@@ -16,6 +16,11 @@ jobs:
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,6 +28,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Resolve Go modules through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: $/.github/actions/cloudsmith-goproxy
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          goproxy-domain: ${{ secrets.CLOUDSMITH_DEPS_GOPROXY_DOMAIN }}
       - run: go test -race ./...
       - run: go vet ./...
       - run: shellcheck scripts/*.sh
@@ -50,6 +64,11 @@ jobs:
         kit: ${{ fromJson(needs.discover.outputs.kits) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +77,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+
+      - name: Resolve Go modules through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: $/.github/actions/cloudsmith-goproxy
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          goproxy-domain: ${{ secrets.CLOUDSMITH_DEPS_GOPROXY_DOMAIN }}
 
       - name: Run the TCK for ${{ matrix.kit }}
         env:
@@ -98,6 +127,9 @@ jobs:
   e2e:
     needs: discover
     if: github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/e2e.yml
     with:
       kits: ${{ needs.discover.outputs.kits }}
